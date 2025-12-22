@@ -2,8 +2,9 @@ from pathlib import Path
 import subprocess
 from tkinter import *
 import os
+import sys
 from customtkinter import *
-import pyodbc
+import sqlite3
 from tkinter import messagebox
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
@@ -13,10 +14,11 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+    folder_path = os.path.dirname(os.path.abspath(__file__))
+    conn = sqlite3.connect(os.path.join(folder_path, 'database.db'))
     cursor = conn.cursor()
     phone_number=entry_3.get()
     amount=entry_1.get()
@@ -24,16 +26,19 @@ def transfer_money():
 
 
     # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
     result = cursor.fetchone()
 
     if result:
         user_id = result[0]
-
-
+        try:
+             amount_val = float(amount)
+        except ValueError:
+             messagebox.showerror("Ошибка", "Введите корректную сумму")
+             return
 
         # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
+        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount_val, user_id))
         conn.commit()
 
 
@@ -46,7 +51,10 @@ def transfer_money():
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except:
+    pass
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
