@@ -3,21 +3,21 @@ from pathlib import Path
 from customtkinter import *
 from tkinter import *
 import os
-import pyodbc
+import sqlite3
 from tkinter import messagebox
 
 # Получаем путь к папке, где находится база данных
 folder_path = os.path.dirname(os.path.abspath(__file__))
 
 # Подключаемся к базе данных
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+conn = sqlite3.connect('database.db')
 cursor = conn.cursor()
 
 
 def check():
     telephone = entry_1.get()
     password = entry_2.get()
-    cursor.execute(f"SELECT * FROM Пользователи WHERE Телефон = '{telephone}' And Пароль = '{password}'")
+    cursor.execute("SELECT * FROM Пользователи WHERE Телефон = ? And Пароль = ?", (telephone, password))
     result = cursor.fetchone()
     print(result)
     if result:

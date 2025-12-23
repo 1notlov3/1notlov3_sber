@@ -5,13 +5,13 @@ import os
 from customtkinter import *
 import requests
 from tkinter import messagebox
-import pyodbc
+import sqlite3
 with open('login.txt', 'r') as f:
     clean_log = str(f.read())
 print(clean_log)
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+conn = sqlite3.connect('database.db')
 cursor = conn.cursor()
-cursor.execute(f"SELECT Балланс_карты FROM Балланс WHERE Логин = '{clean_log}'")
+cursor.execute("SELECT Балланс_карты FROM Балланс WHERE Логин = ?", (clean_log,))
 result = cursor.fetchall()
 for row in result:
     clean_bal0 = [str(item).strip() for item in row]

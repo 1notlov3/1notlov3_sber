@@ -4,12 +4,12 @@ from tkinter import *
 import os
 from customtkinter import *
 import sys
-import pyodbc
+import sqlite3
 with open('my_file.txt', 'r') as f:
     telephone = str(f.read())
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+conn = sqlite3.connect('database.db')
 cursor = conn.cursor()
-cursor.execute(f"SELECT Логин FROM Пользователи WHERE Телефон = '{telephone}'")
+cursor.execute("SELECT Логин FROM Пользователи WHERE Телефон = ?", (telephone,))
 result = cursor.fetchall()
 for row in result:
     clean_name = [str(item).strip() for item in row]
