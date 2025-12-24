@@ -3,28 +3,30 @@ from pathlib import Path
 from customtkinter import *
 from tkinter import *
 import os
-import pyodbc
+import sqlite3
+import sys
 from tkinter import messagebox
 
 # Получаем путь к папке, где находится база данных
 folder_path = os.path.dirname(os.path.abspath(__file__))
+db_path = os.path.join(folder_path, 'database.db')
 
 # Подключаемся к базе данных
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+conn = sqlite3.connect(db_path)
 cursor = conn.cursor()
 
 
 def check():
     telephone = entry_1.get()
     password = entry_2.get()
-    cursor.execute(f"SELECT * FROM Пользователи WHERE Телефон = '{telephone}' And Пароль = '{password}'")
+    cursor.execute("SELECT * FROM Пользователи WHERE Телефон = ? And Пароль = ?", (telephone, password))
     result = cursor.fetchone()
     print(result)
     if result:
         window.destroy()
         with open('my_file.txt', 'w') as f:
             f.write((telephone))
-        subprocess.Popen(['python', 'home.py'])
+        subprocess.Popen([sys.executable, 'home.py'])
     else:
         messagebox.showerror("Ошибка", "Неправильный логин или пароль", icon="error", type="ok", parent=window)
        
@@ -37,7 +39,7 @@ def relative_to_assets(path: str) -> Path:
 
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
     
 window = Tk()
 window.title("sber")
@@ -127,7 +129,8 @@ entry_2 = CTkEntry(
     text_color= "white",
     placeholder_text="Введите пароль",
     width=220,
-    height=40
+    height=40,
+    show="*"
 )
 entry_2.place(
     x=43.0,

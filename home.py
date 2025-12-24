@@ -4,16 +4,22 @@ from tkinter import *
 import os
 from customtkinter import *
 import sys
-import pyodbc
+import sqlite3
+
+# Получаем путь к папке, где находится база данных
+folder_path = os.path.dirname(os.path.abspath(__file__))
+db_path = os.path.join(folder_path, 'database.db')
+
 with open('my_file.txt', 'r') as f:
     telephone = str(f.read())
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+conn = sqlite3.connect(db_path)
 cursor = conn.cursor()
-cursor.execute(f"SELECT Логин FROM Пользователи WHERE Телефон = '{telephone}'")
+cursor.execute("SELECT Логин FROM Пользователи WHERE Телефон = ?", (telephone,))
 result = cursor.fetchall()
+clean_log = ""
 for row in result:
     clean_name = [str(item).strip() for item in row]
-clean_log="".join(clean_name)
+    clean_log="".join(clean_name)
 
 
                 
@@ -25,29 +31,29 @@ def relative_to_assets(path: str) -> Path:
 
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 def go_to_exchange():
     window.destroy()
-    subprocess.Popen(['python', 'exchange.py'])
+    subprocess.Popen([sys.executable, 'exchange.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def open_cards():
     window.destroy()
     with open('login.txt', 'w') as f:
             f.write((clean_log))
-    subprocess.Popen(['python', 'cards.py'])
+    subprocess.Popen([sys.executable, 'cards.py'])
 def open_count():
     window.destroy()
-    subprocess.Popen(['python', 'count.py'])
     with open('login.txt', 'w') as f:
             f.write((clean_log))
+    subprocess.Popen([sys.executable, 'count.py'])
 def go_to_sberpay():
     window.destroy()
-    subprocess.Popen(['python', 'sberpay.py'])
+    subprocess.Popen([sys.executable, 'sberpay.py'])
 
 
 
