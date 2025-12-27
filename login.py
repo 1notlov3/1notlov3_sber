@@ -3,28 +3,29 @@ from pathlib import Path
 from customtkinter import *
 from tkinter import *
 import os
-import pyodbc
+import sys
 from tkinter import messagebox
+import db_utils
 
 # Получаем путь к папке, где находится база данных
 folder_path = os.path.dirname(os.path.abspath(__file__))
 
 # Подключаемся к базе данных
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+conn = db_utils.get_connection()
 cursor = conn.cursor()
 
 
 def check():
     telephone = entry_1.get()
     password = entry_2.get()
-    cursor.execute(f"SELECT * FROM Пользователи WHERE Телефон = '{telephone}' And Пароль = '{password}'")
+    cursor.execute("SELECT * FROM Пользователи WHERE Телефон = ? And Пароль = ?", (telephone, password))
     result = cursor.fetchone()
     print(result)
     if result:
         window.destroy()
-        with open('my_file.txt', 'w') as f:
+        with open(os.path.join(folder_path, 'my_file.txt'), 'w') as f:
             f.write((telephone))
-        subprocess.Popen(['python', 'home.py'])
+        subprocess.Popen([sys.executable, os.path.join(folder_path, 'home.py')])
     else:
         messagebox.showerror("Ошибка", "Неправильный логин или пароль", icon="error", type="ok", parent=window)
        
@@ -37,7 +38,7 @@ def relative_to_assets(path: str) -> Path:
 
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, os.path.join(folder_path, 'home.py')])
     
 window = Tk()
 window.title("sber")

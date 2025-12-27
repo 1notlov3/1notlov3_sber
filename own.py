@@ -3,35 +3,36 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-
+import sys
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/own")
+folder_path = os.path.dirname(os.path.abspath(__file__))
 
 def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, os.path.join(folder_path, 'home.py')])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, os.path.join(folder_path, 'payments.py')])
 def go_to_exchange():
     window.destroy()
-    subprocess.Popen(['python', 'exchange.py'])
+    subprocess.Popen([sys.executable, os.path.join(folder_path, 'exchange.py')])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, os.path.join(folder_path, 'history.py')])
 def open_cards():
     window.destroy()
-    subprocess.Popen(['python', 'cards.py'])
+    subprocess.Popen([sys.executable, os.path.join(folder_path, 'cards.py')])
 def open_count():
     window.destroy()
-    subprocess.Popen(['python', 'count.py'])
+    subprocess.Popen([sys.executable, os.path.join(folder_path, 'count.py')])
 def go_to_sberpay():
     window.destroy()
-    subprocess.Popen(['python', 'sberpay.py'])
+    subprocess.Popen([sys.executable, os.path.join(folder_path, 'sberpay.py')])
 
 
 
