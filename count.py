@@ -3,17 +3,23 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
-with open('login.txt', 'r') as f:
-    clean_log = str(f.read())
+import sys
+import db_utils
+
+with open('login.txt', 'r', encoding='utf-8') as f:
+    clean_log = str(f.read()).strip()
 print(clean_log)
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+
+conn = db_utils.get_db_connection()
 cursor = conn.cursor()
-cursor.execute(f"SELECT Балланс_счета FROM Балланс WHERE Логин = '{clean_log}'")
-result = cursor.fetchall()
-for row in result:
-    clean_bal0 = [str(item).strip() for item in row]
-clean_bal="".join(clean_bal0)
+cursor.execute("SELECT Балланс_счета FROM Балланс WHERE Логин = ?", (clean_log,))
+row = cursor.fetchone()
+conn.close()
+
+if row:
+    clean_bal = str(row['Балланс_счета'])
+else:
+    clean_bal = "0"
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/count")
@@ -22,13 +28,13 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 window = Tk()
 screen_width = window.winfo_screenwidth()
