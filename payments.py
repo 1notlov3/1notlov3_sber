@@ -2,6 +2,7 @@ from pathlib import Path
 import subprocess
 from tkinter import *
 import os
+import sys
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/payments")
@@ -10,32 +11,36 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 def go_to_exchange():
     window.destroy()
-    subprocess.Popen(['python', 'exchange.py'])
+    subprocess.Popen([sys.executable, 'exchange.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def go_to_sberpay():
     window.destroy()
-    subprocess.Popen(['python', 'sberpay.py'])
+    subprocess.Popen([sys.executable, 'sberpay.py'])
 def go_to_own():
     window.destroy()
-    subprocess.Popen(['python', 'own.py'])
+    subprocess.Popen([sys.executable, 'own.py'])
 
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+# window.iconbitmap("sber.ico")
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
 # Устанавливаем положение главного окна по центру экрана
-window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
+if screen_width < 300 or screen_height < 645:
+    window.geometry("300x645")
+else:
+    window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
+
 window.configure(bg = "#000000")
 window.configure(bg = "#000000")
 

@@ -3,8 +3,9 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import sys
 from tkinter import messagebox
+from db_utils import get_db_connection
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,10 +14,10 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+    conn = get_db_connection()
     cursor = conn.cursor()
     phone_number=entry_3.get()
     amount=entry_1.get()
@@ -24,34 +25,46 @@ def transfer_money():
 
 
     # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
     result = cursor.fetchone()
 
     if result:
         user_id = result[0]
 
-
+        # Need to cast amount to float
+        try:
+             amount_val = float(amount)
+        except ValueError:
+             messagebox.showerror("Ошибка", "Введите корректную сумму")
+             conn.close()
+             return
 
         # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
+        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount_val, user_id))
         conn.commit()
+        conn.close()
 
 
         messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
         go_to_pay()
     else:
+        conn.close()
         messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
 
   
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+# window.iconbitmap("sber.ico")
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
 # Устанавливаем положение главного окна по центру экрана
-window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
+if screen_width < 300 or screen_height < 645:
+    window.geometry("300x645")
+else:
+    window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
+
 window.configure(bg = "#121212")
 
 
