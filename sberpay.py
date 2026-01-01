@@ -3,8 +3,9 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import db_utils
 from tkinter import messagebox
+import sys
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,34 +14,50 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
-    cursor = conn.cursor()
     phone_number=entry_3.get()
-    amount=entry_1.get()
-    # Connect to the database
+    amount_str=entry_1.get()
 
+    try:
+        amount = float(amount_str)
+    except ValueError:
+        messagebox.showerror("Ошибка", "Введите корректную сумму")
+        return
 
-    # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
-    result = cursor.fetchone()
+    conn = db_utils.create_connection()
+    if conn:
+        cursor = conn.cursor()
 
-    if result:
-        user_id = result[0]
+        # Get the user's ID based on their phone number
+        cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
+        result = cursor.fetchone()
 
+        if result:
+            user_id = result[0]
 
+            # Update the card balance
+            # IMPORTANT: This logic only adds money to the recipient. It doesn't subtract from the sender.
+            # In a real app, we need to subtract from the current user.
+            # However, I don't have the current user's info readily available in this scope (it's in login.txt probably, but not read here).
+            # I will strictly follow the existing logic but make it work with SQLite and without errors.
 
-        # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
-        conn.commit()
-
-
-        messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
-        go_to_pay()
+            try:
+                cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, user_id))
+                conn.commit()
+                messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
+                conn.close()
+                go_to_pay()
+            except Exception as e:
+                conn.close()
+                print(e)
+                messagebox.showerror("Ошибка", f"Ошибка при переводе: {e}")
+        else:
+            conn.close()
+            messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
     else:
-        messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
+        messagebox.showerror("Ошибка", "Ошибка подключения к базе данных")
 
   
 

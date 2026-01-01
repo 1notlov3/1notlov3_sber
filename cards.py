@@ -4,17 +4,36 @@ from tkinter import *
 import os
 from customtkinter import *
 import sys
-import pyodbc
-with open('login.txt', 'r') as f:
-    clean_log = str(f.read())
+import db_utils
+
+# Ensure DB is initialized
+db_utils.initialize_db()
+
+clean_log = ""
+try:
+    with open('login.txt', 'r', encoding='utf-8') as f:
+        clean_log = str(f.read()).strip()
+except FileNotFoundError:
+    clean_log = ""
+
 print(clean_log)
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
-cursor = conn.cursor()
-cursor.execute(f"SELECT Балланс_карты FROM Балланс WHERE Логин = '{clean_log}'")
-result = cursor.fetchall()
-for row in result:
-    clean_bal0 = [str(item).strip() for item in row]
-clean_bal="".join(clean_bal0)
+
+clean_bal = "0.0"
+conn = db_utils.create_connection()
+if conn:
+    cursor = conn.cursor()
+    cursor.execute("SELECT Балланс_карты FROM Балланс WHERE Логин = ?", (clean_log,))
+    result = cursor.fetchall()
+    # It seems the original code was concatenating all results?
+    # Assuming one balance per user/login for now based on previous code logic
+    # "SELECT Балланс_карты FROM Балланс WHERE Логин = ..." -> could return multiple if multiple cards?
+    # But previous code did: for row in result: clean_bal0 = [str(item).strip() for item in row]; clean_bal="".join(clean_bal0)
+    # This implies it just takes the last one or concatenates?
+    # I'll stick to taking the first one if available.
+    if result:
+        clean_bal = str(result[0][0])
+    conn.close()
+
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/cards")
 
@@ -22,16 +41,16 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 def go_to_sberpay():
     window.destroy()
-    subprocess.Popen(['python', 'sberpay.py'])
+    subprocess.Popen([sys.executable, 'sberpay.py'])
 
 window = Tk()
 screen_width = window.winfo_screenwidth()
