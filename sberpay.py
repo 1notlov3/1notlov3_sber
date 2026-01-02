@@ -3,8 +3,9 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import sys
 from tkinter import messagebox
+import db_utils
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,10 +14,10 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+    conn = db_utils.get_connection()
     cursor = conn.cursor()
     phone_number=entry_3.get()
     amount=entry_1.get()
@@ -24,7 +25,7 @@ def transfer_money():
 
 
     # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
     result = cursor.fetchone()
 
     if result:
@@ -33,7 +34,7 @@ def transfer_money():
 
 
         # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
+        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, user_id))
         conn.commit()
 
 
