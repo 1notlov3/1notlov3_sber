@@ -1,10 +1,11 @@
 from pathlib import Path
 import subprocess
+import sys
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
 from tkinter import messagebox
+import db_utils
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,10 +14,10 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+    conn = db_utils.get_db_connection()
     cursor = conn.cursor()
     phone_number=entry_3.get()
     amount=entry_1.get()
@@ -24,25 +25,33 @@ def transfer_money():
 
 
     # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
     result = cursor.fetchone()
 
     if result:
-        user_id = result[0]
+        user_id = result['id_пользователя']
 
 
+
+        try:
+            amount_int = int(amount)
+        except ValueError:
+             messagebox.showerror("Ошибка", "Сумма должна быть числом")
+             conn.close()
+             return
 
         # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
+        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount_int, user_id))
         conn.commit()
 
 
         messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
+        conn.close()
         go_to_pay()
     else:
+        conn.close()
         messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
 
-  
 
 window = Tk()
 window.title("sber")

@@ -1,5 +1,6 @@
 from pathlib import Path
 import subprocess
+import sys
 from tkinter import *
 import os
 
@@ -10,22 +11,22 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 def go_to_exchange():
     window.destroy()
-    subprocess.Popen(['python', 'exchange.py'])
+    subprocess.Popen([sys.executable, 'exchange.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def go_to_sberpay():
     window.destroy()
-    subprocess.Popen(['python', 'sberpay.py'])
+    subprocess.Popen([sys.executable, 'sberpay.py'])
 def go_to_own():
     window.destroy()
-    subprocess.Popen(['python', 'own.py'])
+    subprocess.Popen([sys.executable, 'own.py'])
 
 
 window = Tk()

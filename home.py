@@ -4,16 +4,25 @@ from tkinter import *
 import os
 from customtkinter import *
 import sys
-import pyodbc
-with open('my_file.txt', 'r') as f:
-    telephone = str(f.read())
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
-cursor = conn.cursor()
-cursor.execute(f"SELECT Логин FROM Пользователи WHERE Телефон = '{telephone}'")
-result = cursor.fetchall()
-for row in result:
-    clean_name = [str(item).strip() for item in row]
-clean_log="".join(clean_name)
+import db_utils
+
+try:
+    with open('my_file.txt', 'r', encoding='utf-8') as f:
+        telephone = str(f.read())
+except FileNotFoundError:
+    telephone = ""
+
+clean_log = "Гость"
+
+if telephone:
+    conn = db_utils.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT Логин FROM Пользователи WHERE Телефон = ?", (telephone,))
+    result = cursor.fetchone()
+    conn.close()
+
+    if result:
+        clean_log = result['Логин']
 
 
                 
@@ -25,29 +34,29 @@ def relative_to_assets(path: str) -> Path:
 
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 def go_to_exchange():
     window.destroy()
-    subprocess.Popen(['python', 'exchange.py'])
+    subprocess.Popen([sys.executable, 'exchange.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def open_cards():
     window.destroy()
-    with open('login.txt', 'w') as f:
+    with open('login.txt', 'w', encoding='utf-8') as f:
             f.write((clean_log))
-    subprocess.Popen(['python', 'cards.py'])
+    subprocess.Popen([sys.executable, 'cards.py'])
 def open_count():
     window.destroy()
-    subprocess.Popen(['python', 'count.py'])
-    with open('login.txt', 'w') as f:
+    subprocess.Popen([sys.executable, 'count.py'])
+    with open('login.txt', 'w', encoding='utf-8') as f:
             f.write((clean_log))
 def go_to_sberpay():
     window.destroy()
-    subprocess.Popen(['python', 'sberpay.py'])
+    subprocess.Popen([sys.executable, 'sberpay.py'])
 
 
 
