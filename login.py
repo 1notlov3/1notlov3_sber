@@ -3,31 +3,12 @@ from pathlib import Path
 from customtkinter import *
 from tkinter import *
 import os
-import pyodbc
+import sys
 from tkinter import messagebox
+import db_utils
 
-# Получаем путь к папке, где находится база данных
-folder_path = os.path.dirname(os.path.abspath(__file__))
-
-# Подключаемся к базе данных
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
-cursor = conn.cursor()
-
-
-def check():
-    telephone = entry_1.get()
-    password = entry_2.get()
-    cursor.execute(f"SELECT * FROM Пользователи WHERE Телефон = '{telephone}' And Пароль = '{password}'")
-    result = cursor.fetchone()
-    print(result)
-    if result:
-        window.destroy()
-        with open('my_file.txt', 'w') as f:
-            f.write((telephone))
-        subprocess.Popen(['python', 'home.py'])
-    else:
-        messagebox.showerror("Ошибка", "Неправильный логин или пароль", icon="error", type="ok", parent=window)
-       
+# Initialize database if it doesn't exist
+db_utils.init_db()
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/login")
@@ -35,20 +16,43 @@ ASSETS_PATH = OUTPUT_PATH / Path("assets/login")
 def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 
+def check():
+    telephone = entry_1.get()
+    password = entry_2.get()
+
+    conn = db_utils.get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM Пользователи WHERE Телефон = ? And Пароль = ?", (telephone, password))
+    result = cursor.fetchone()
+    conn.close()
+
+    print(result)
+    if result:
+        window.destroy()
+        # Ensure proper encoding for file operations
+        with open('my_file.txt', 'w', encoding='utf-8') as f:
+            f.write((telephone))
+        subprocess.Popen([sys.executable, 'home.py'])
+    else:
+        messagebox.showerror("Ошибка", "Неправильный логин или пароль", icon="error", type="ok", parent=window)
+
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
     
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except Exception:
+    pass
+
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
 # Устанавливаем положение главного окна по центру экрана
 window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
 window.configure(bg = "#000000")
-print(folder_path)
 
 canvas = Canvas(
     window,

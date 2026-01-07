@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+.venv
+env.bak/
+venv.bak/
+database.db
+Бд.accdb
+Бд.laccdb
+login.txt
+my_file.txt
