@@ -1,0 +1,19 @@
+# Ignore git files
+.git/
+.gitattributes
+
+# Ignore Database
+Бд.accdb
+Бд.laccdb
+database.db
+
+# Ignore Python specific files
+__pycache__/
+*.pyc
+
+# Ignore user session files
+login.txt
+my_file.txt
+
+# Assets
+# assets/

@@ -4,16 +4,21 @@ from tkinter import *
 import os
 from customtkinter import *
 import sys
-import pyodbc
-with open('my_file.txt', 'r') as f:
+import db_utils
+
+# Ensure DB is initialized
+db_utils.init_db()
+
+with open('my_file.txt', 'r', encoding='utf-8') as f:
     telephone = str(f.read())
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+
+conn = db_utils.get_db_connection()
 cursor = conn.cursor()
-cursor.execute(f"SELECT Логин FROM Пользователи WHERE Телефон = '{telephone}'")
-result = cursor.fetchall()
-for row in result:
-    clean_name = [str(item).strip() for item in row]
-clean_log="".join(clean_name)
+cursor.execute("SELECT Логин FROM Пользователи WHERE Телефон = ?", (telephone,))
+result = cursor.fetchone()
+clean_log = ""
+if result:
+    clean_log = str(result['Логин']).strip()
 
 
                 
@@ -23,31 +28,37 @@ ASSETS_PATH = OUTPUT_PATH / Path("assets/home")
 def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 
+def write_login():
+    with open('login.txt', 'w', encoding='utf-8') as f:
+        f.write((clean_log))
+
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_payments():
+    write_login()
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 def go_to_exchange():
+    write_login()
     window.destroy()
-    subprocess.Popen(['python', 'exchange.py'])
+    subprocess.Popen([sys.executable, 'exchange.py'])
 def go_to_history():
+    write_login()
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def open_cards():
+    write_login()
     window.destroy()
-    with open('login.txt', 'w') as f:
-            f.write((clean_log))
-    subprocess.Popen(['python', 'cards.py'])
+    subprocess.Popen([sys.executable, 'cards.py'])
 def open_count():
+    write_login()
     window.destroy()
-    subprocess.Popen(['python', 'count.py'])
-    with open('login.txt', 'w') as f:
-            f.write((clean_log))
+    subprocess.Popen([sys.executable, 'count.py'])
 def go_to_sberpay():
+    write_login()
     window.destroy()
-    subprocess.Popen(['python', 'sberpay.py'])
+    subprocess.Popen([sys.executable, 'sberpay.py'])
 
 
 

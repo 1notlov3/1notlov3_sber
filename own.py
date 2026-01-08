@@ -11,27 +11,29 @@ ASSETS_PATH = OUTPUT_PATH / Path("assets/own")
 def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 
+import sys
+
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 def go_to_exchange():
     window.destroy()
-    subprocess.Popen(['python', 'exchange.py'])
+    subprocess.Popen([sys.executable, 'exchange.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def open_cards():
     window.destroy()
-    subprocess.Popen(['python', 'cards.py'])
+    subprocess.Popen([sys.executable, 'cards.py'])
 def open_count():
     window.destroy()
-    subprocess.Popen(['python', 'count.py'])
+    subprocess.Popen([sys.executable, 'count.py'])
 def go_to_sberpay():
     window.destroy()
-    subprocess.Popen(['python', 'sberpay.py'])
+    subprocess.Popen([sys.executable, 'sberpay.py'])
 
 
 

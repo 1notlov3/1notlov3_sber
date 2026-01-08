@@ -3,8 +3,12 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import sys
 from tkinter import messagebox
+import db_utils
+
+# Ensure DB is initialized
+db_utils.init_db()
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,32 +17,68 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+    # Identify sender
+    try:
+        with open('login.txt', 'r', encoding='utf-8') as f:
+            sender_login = str(f.read()).strip()
+    except Exception:
+        messagebox.showerror("Ошибка", "Не удалось определить отправителя")
+        return
+
+    conn = db_utils.get_db_connection()
     cursor = conn.cursor()
-    phone_number=entry_3.get()
-    amount=entry_1.get()
-    # Connect to the database
 
+    phone_number = entry_3.get()
+    try:
+        amount = float(entry_1.get())
+    except ValueError:
+        messagebox.showerror("Ошибка", "Некорректная сумма")
+        return
 
-    # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
-    result = cursor.fetchone()
+    if amount <= 0:
+        messagebox.showerror("Ошибка", "Сумма должна быть положительной")
+        return
 
-    if result:
-        user_id = result[0]
+    # Get sender info
+    cursor.execute("SELECT p.id_пользователя, k.Балланс_карты FROM Пользователи p JOIN Карты k ON p.id_пользователя = k.id_пользователя WHERE p.Логин = ?", (sender_login,))
+    sender_result = cursor.fetchone()
 
+    if not sender_result:
+        messagebox.showerror("Ошибка", "Отправитель не найден")
+        return
 
+    sender_id = sender_result['id_пользователя']
+    sender_balance = sender_result['Балланс_карты']
 
-        # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
-        conn.commit()
+    if sender_balance < amount:
+        messagebox.showerror("Ошибка", "Недостаточно средств")
+        return
 
+    # Get recipient info
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
+    recipient_result = cursor.fetchone()
 
-        messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
-        go_to_pay()
+    if recipient_result:
+        recipient_id = recipient_result['id_пользователя']
+
+        if sender_id == recipient_id:
+            messagebox.showerror("Ошибка", "Нельзя перевести деньги самому себе")
+            return
+
+        try:
+            # Update balances atomically
+            cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты - ? WHERE id_пользователя = ?", (amount, sender_id))
+            cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, recipient_id))
+            conn.commit()
+
+            messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
+            go_to_pay()
+        except Exception as e:
+            conn.rollback()
+            messagebox.showerror("Ошибка", f"Произошла ошибка при переводе: {e}")
     else:
         messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
 
