@@ -1,0 +1,7 @@
+database.db
+__pycache__/
+*.pyc
+login.txt
+my_file.txt
+Бд.accdb
+Бд.laccdb
