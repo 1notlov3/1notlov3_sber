@@ -3,17 +3,27 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
-with open('login.txt', 'r') as f:
+import sys
+import db_utils
+
+db_utils.init_db()
+
+with open('login.txt', 'r', encoding='utf-8') as f:
     clean_log = str(f.read())
 print(clean_log)
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+
+conn = db_utils.get_connection()
 cursor = conn.cursor()
-cursor.execute(f"SELECT Балланс_счета FROM Балланс WHERE Логин = '{clean_log}'")
-result = cursor.fetchall()
-for row in result:
-    clean_bal0 = [str(item).strip() for item in row]
-clean_bal="".join(clean_bal0)
+
+# Используем прямой JOIN запрос для получения баланса счета
+cursor.execute("SELECT Балланс_счета FROM Карты JOIN Пользователи ON Карты.id_пользователя = Пользователи.id_пользователя WHERE Пользователи.Логин = ?", (clean_log,))
+result = cursor.fetchone()
+conn.close()
+
+if result:
+    clean_bal = str(result[0]).strip()
+else:
+    clean_bal = "0"
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/count")
@@ -22,19 +32,22 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 window = Tk()
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except:
+    pass
 # Устанавливаем положение главного окна по центру экрана
 window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
 window.configure(bg = "#121212")
