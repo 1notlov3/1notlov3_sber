@@ -9,18 +9,19 @@ ASSETS_PATH = OUTPUT_PATH / Path("assets/history")
 def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 
+import sys
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 def go_to_exchange():
     window.destroy()
-    subprocess.Popen(['python', 'exchange.py'])
+    subprocess.Popen([sys.executable, 'exchange.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 
 
 window = Tk()
@@ -28,7 +29,10 @@ window = Tk()
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except Exception:
+    pass
 # Устанавливаем положение главного окна по центру экрана
 window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
 window.configure(bg = "#000000")

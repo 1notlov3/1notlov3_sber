@@ -1,10 +1,11 @@
 from pathlib import Path
 import subprocess
+import sys
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
 from tkinter import messagebox
+import db_utils
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,40 +14,76 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
-    cursor = conn.cursor()
-    phone_number=entry_3.get()
-    amount=entry_1.get()
-    # Connect to the database
+    try:
+        phone_number = entry_3.get()
+        amount = float(entry_1.get())
+    except ValueError:
+        messagebox.showerror("Ошибка", "Введите корректную сумму")
+        return
 
+    conn = db_utils.get_connection()
+    cursor = conn.cursor()
 
     # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
     result = cursor.fetchone()
 
     if result:
-        user_id = result[0]
+        recipient_user_id = result[0]
 
+        # We need the sender's ID. We use my_file.txt which stores the phone number of the logged in user.
+        try:
+            with open('my_file.txt', 'r', encoding='utf-8') as f:
+                sender_phone = str(f.read()).strip()
 
+            cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (sender_phone,))
+            sender_result = cursor.fetchone()
 
-        # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
-        conn.commit()
+            if sender_result:
+                sender_user_id = sender_result[0]
 
+                if sender_user_id == recipient_user_id:
+                     messagebox.showerror("Ошибка", "Нельзя перевести деньги самому себе")
+                     return
 
-        messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
-        go_to_pay()
+                # Check balance
+                cursor.execute("SELECT Балланс_карты FROM Карты WHERE id_пользователя = ?", (sender_user_id,))
+                balance_result = cursor.fetchone()
+
+                if balance_result and balance_result[0] >= amount:
+                    # Update sender's balance
+                    cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты - ? WHERE id_пользователя = ?", (amount, sender_user_id))
+
+                    # Update recipient's balance
+                    cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, recipient_user_id))
+
+                    conn.commit()
+                    messagebox.showinfo("Успешный перевод", f"Успешно переведено {amount} рублей на номер {phone_number}")
+                    conn.close()
+                    go_to_pay()
+                    return
+                else:
+                    messagebox.showerror("Ошибка", "Недостаточно средств")
+            else:
+                 messagebox.showerror("Ошибка", "Ошибка авторизации отправителя")
+        except Exception as e:
+            messagebox.showerror("Ошибка", f"Произошла ошибка: {e}")
     else:
-        messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
+        messagebox.showerror("Ошибка", f"Пользователь с номером телефона {phone_number} не найден в базе")
+
+    conn.close()
 
   
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except Exception:
+    pass
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
