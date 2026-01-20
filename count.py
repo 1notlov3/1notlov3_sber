@@ -3,17 +3,38 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
-with open('login.txt', 'r') as f:
-    clean_log = str(f.read())
+import sys
+import db_utils
+
+# Encoding and file handling
+try:
+    with open('login.txt', 'r', encoding='utf-8') as f:
+        clean_log = str(f.read())
+except FileNotFoundError:
+    clean_log = ""
 print(clean_log)
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+
+# DB connection
+conn = db_utils.get_connection()
 cursor = conn.cursor()
-cursor.execute(f"SELECT Балланс_счета FROM Балланс WHERE Логин = '{clean_log}'")
+
+# Join Карты and Пользователи to get account balance (Балланс_счета)
+# Note: Memory says `count.py` displays Account Balance (`Балланс_счета`).
+cursor.execute("""
+    SELECT k.Балланс_счета
+    FROM Карты k
+    JOIN Пользователи p ON k.id_пользователя = p.id_пользователя
+    WHERE p.Логин = ?
+""", (clean_log,))
+
 result = cursor.fetchall()
-for row in result:
-    clean_bal0 = [str(item).strip() for item in row]
-clean_bal="".join(clean_bal0)
+clean_bal = ""
+if result:
+    for row in result:
+        clean_bal0 = [str(item).strip() for item in row]
+    clean_bal="".join(clean_bal0)
+else:
+    clean_bal = "0.0"
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/count")
@@ -22,19 +43,23 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
 def go_to_history():
     window.destroy()
-    subprocess.Popen(['python', 'history.py'])
+    subprocess.Popen([sys.executable, 'history.py'])
 def go_to_payments():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 window = Tk()
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except Exception:
+    pass
+
 # Устанавливаем положение главного окна по центру экрана
 window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
 window.configure(bg = "#121212")

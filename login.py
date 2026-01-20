@@ -1,30 +1,39 @@
 import subprocess
+import sys
 from pathlib import Path
 from customtkinter import *
 from tkinter import *
 import os
-import pyodbc
+import db_utils
 from tkinter import messagebox
+
+# Initialize Database
+db_utils.init_db()
 
 # Получаем путь к папке, где находится база данных
 folder_path = os.path.dirname(os.path.abspath(__file__))
 
 # Подключаемся к базе данных
-conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+conn = db_utils.get_connection()
 cursor = conn.cursor()
 
 
 def check():
     telephone = entry_1.get()
     password = entry_2.get()
-    cursor.execute(f"SELECT * FROM Пользователи WHERE Телефон = '{telephone}' And Пароль = '{password}'")
+
+    # Use parameterized query to prevent SQL injection
+    cursor.execute("SELECT * FROM Пользователи WHERE Телефон = ? And Пароль = ?", (telephone, password))
     result = cursor.fetchone()
     print(result)
     if result:
         window.destroy()
-        with open('my_file.txt', 'w') as f:
+        # Use utf-8 encoding
+        with open('my_file.txt', 'w', encoding='utf-8') as f:
             f.write((telephone))
-        subprocess.Popen(['python', 'home.py'])
+
+        # Use sys.executable
+        subprocess.Popen([sys.executable, 'home.py'])
     else:
         messagebox.showerror("Ошибка", "Неправильный логин или пароль", icon="error", type="ok", parent=window)
        
@@ -37,11 +46,16 @@ def relative_to_assets(path: str) -> Path:
 
 def go_to_home():
     window.destroy()
-    subprocess.Popen(['python', 'home.py'])
+    subprocess.Popen([sys.executable, 'home.py'])
     
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+
+try:
+    window.iconbitmap("sber.ico")
+except Exception:
+    pass # Icon might fail on Linux, ignore it
+
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
