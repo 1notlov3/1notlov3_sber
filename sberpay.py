@@ -3,8 +3,9 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import sys
 from tkinter import messagebox
+import db_utils
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,32 +14,68 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+    conn = db_utils.get_connection()
     cursor = conn.cursor()
     phone_number=entry_3.get()
-    amount=entry_1.get()
-    # Connect to the database
 
+    try:
+        amount=int(entry_1.get())
+    except ValueError:
+        messagebox.showerror("Ошибка", "Введите корректную сумму")
+        return
 
-    # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
+    # Check sender balance (we need to know who is logged in)
+    try:
+        with open('my_file.txt', 'r', encoding='utf-8') as f:
+            sender_phone = str(f.read())
+    except FileNotFoundError:
+        messagebox.showerror("Ошибка", "Не найден отправитель (ошибка сессии)")
+        return
+
+    # Get sender ID and balance
+    cursor.execute("""
+        SELECT p.id_пользователя, k.Балланс_карты
+        FROM Пользователи p
+        JOIN Карты k ON p.id_пользователя = k.id_пользователя
+        WHERE p.Телефон = ?
+    """, (sender_phone,))
+    sender_data = cursor.fetchone()
+
+    if not sender_data:
+        messagebox.showerror("Ошибка", "Отправитель не найден")
+        return
+
+    sender_id, sender_balance = sender_data
+
+    if sender_balance < amount:
+        messagebox.showerror("Ошибка", "Недостаточно средств")
+        return
+
+    # Get the recipient's ID based on their phone number
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
     result = cursor.fetchone()
 
     if result:
-        user_id = result[0]
+        recipient_id = result[0]
 
+        # Transaction
+        try:
+            # Deduct from sender
+            cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты - ? WHERE id_пользователя = ?", (amount, sender_id))
 
+            # Add to recipient
+            cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, recipient_id))
 
-        # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
-        conn.commit()
+            conn.commit()
+            messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
+            go_to_pay()
+        except Exception as e:
+            conn.rollback()
+            messagebox.showerror("Ошибка", f"Произошла ошибка при переводе: {e}")
 
-
-        messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
-        go_to_pay()
     else:
         messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
 
@@ -46,7 +83,11 @@ def transfer_money():
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except Exception:
+    pass
+
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 

@@ -1,0 +1,28 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+.venv
+env.bak/
+venv.bak/
+
+# Database
+*.accdb
+*.laccdb
+*.mdb
+database.db
+
+# Session files
+login.txt
+my_file.txt
+
+# Logs
+*.log
+
+# OS specific
+.DS_Store
+Thumbs.db
