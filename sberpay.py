@@ -3,8 +3,9 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import db_utils
 from tkinter import messagebox
+import sys
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,40 +14,89 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+    conn = db_utils.get_connection()
     cursor = conn.cursor()
-    phone_number=entry_3.get()
-    amount=entry_1.get()
-    # Connect to the database
 
+    phone_number_recipient = entry_3.get()
+    try:
+        amount = float(entry_1.get())
+    except ValueError:
+        messagebox.showerror("Ошибка", "Введите корректную сумму")
+        conn.close()
+        return
 
-    # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
+    # Get sender info
+    try:
+        with open('my_file.txt', 'r', encoding='utf-8') as f:
+            sender_phone = str(f.read()).strip()
+    except Exception as e:
+        messagebox.showerror("Ошибка", f"Ошибка чтения файла сессии: {e}")
+        conn.close()
+        return
+
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (sender_phone,))
+    sender_res = cursor.fetchone()
+    if not sender_res:
+         messagebox.showerror("Ошибка", "Отправитель не найден")
+         conn.close()
+         return
+    sender_id = sender_res[0]
+
+    # Check sender balance
+    cursor.execute("SELECT Балланс_карты FROM Карты WHERE id_пользователя = ?", (sender_id,))
+    res = cursor.fetchone()
+    if not res:
+        messagebox.showerror("Ошибка", "У вас нет карты")
+        conn.close()
+        return
+
+    sender_balance = res[0]
+
+    if sender_balance < amount:
+        messagebox.showerror("Ошибка", "Недостаточно средств")
+        conn.close()
+        return
+
+    # Get recipient info
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number_recipient,))
     result = cursor.fetchone()
 
     if result:
-        user_id = result[0]
+        recipient_id = result[0]
+
+        # Check if recipient has a card
+        cursor.execute("SELECT id_карты FROM Карты WHERE id_пользователя = ?", (recipient_id,))
+        if not cursor.fetchone():
+             # Create card for recipient if not exists
+             cursor.execute("INSERT INTO Карты (id_пользователя, Балланс_карты, Балланс_счета) VALUES (?, 0, 0)", (recipient_id,))
 
 
-
-        # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
-        conn.commit()
-
-
-        messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
-        go_to_pay()
+        # Perform transfer
+        try:
+            cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты - ? WHERE id_пользователя = ?", (amount, sender_id))
+            cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, recipient_id))
+            conn.commit()
+            messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number_recipient}"))
+            go_to_pay()
+        except Exception as e:
+             conn.rollback()
+             messagebox.showerror("Ошибка", f"Ошибка транзакции: {e}")
     else:
-        messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
+        messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number_recipient} не найден в базе"))
+
+    conn.close()
 
   
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except:
+    pass
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
