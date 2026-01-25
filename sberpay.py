@@ -3,7 +3,8 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import sys
+import db_utils
 from tkinter import messagebox
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
@@ -13,40 +14,92 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
-    cursor = conn.cursor()
-    phone_number=entry_3.get()
-    amount=entry_1.get()
-    # Connect to the database
+    try:
+        phone_number = entry_3.get()
+        amount_str = entry_1.get()
 
+        if not phone_number or not amount_str:
+             messagebox.showerror("Ошибка", "Введите номер и сумму")
+             return
 
-    # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
-    result = cursor.fetchone()
+        try:
+            amount = float(amount_str)
+        except ValueError:
+            messagebox.showerror("Ошибка", "Некорректная сумма")
+            return
 
-    if result:
-        user_id = result[0]
+        if amount <= 0:
+            messagebox.showerror("Ошибка", "Сумма должна быть больше 0")
+            return
 
+        conn = db_utils.get_connection()
+        cursor = conn.cursor()
 
+        # Get Sender Info
+        try:
+            with open('login.txt', 'r', encoding='utf-8') as f:
+                sender_login = f.read().strip()
+        except FileNotFoundError:
+             messagebox.showerror("Ошибка", "Ошибка авторизации (login.txt не найден)")
+             return
 
-        # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
-        conn.commit()
+        cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Логин = ?", (sender_login,))
+        sender_res = cursor.fetchone()
+        if not sender_res:
+            messagebox.showerror("Ошибка", "Отправитель не найден")
+            return
+        sender_id = sender_res[0]
 
+        cursor.execute("SELECT Балланс_карты FROM Карты WHERE id_пользователя = ?", (sender_id,))
+        sender_card_res = cursor.fetchone()
+        if not sender_card_res:
+             messagebox.showerror("Ошибка", "Счет отправителя не найден")
+             return
+        sender_balance = sender_card_res[0]
 
-        messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
-        go_to_pay()
-    else:
-        messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
+        if sender_balance < amount:
+            messagebox.showerror("Ошибка", "Недостаточно средств")
+            return
+
+        # Get Recipient Info
+        cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
+        recipient_res = cursor.fetchone()
+
+        if recipient_res:
+            recipient_id = recipient_res[0]
+
+            # Execute Transaction
+            try:
+                # Deduct from Sender
+                cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты - ? WHERE id_пользователя = ?", (amount, sender_id))
+
+                # Add to Recipient
+                cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, recipient_id))
+
+                conn.commit()
+                messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
+                go_to_pay()
+            except Exception as e:
+                conn.rollback()
+                messagebox.showerror("Ошибка", f"Ошибка транзакции: {e}")
+
+        else:
+            messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
+    except Exception as e:
+        messagebox.showerror("Ошибка", f"Произошла ошибка: {e}")
 
   
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except Exception:
+    pass
+
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
