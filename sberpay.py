@@ -3,8 +3,9 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import sys
 from tkinter import messagebox
+import db_utils
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,48 +14,91 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
+    # Get current user login
+    try:
+        with open('login.txt', 'r', encoding='utf-8') as f:
+            sender_login = str(f.read()).strip()
+    except FileNotFoundError:
+        messagebox.showerror("Ошибка", "Ошибка авторизации. Пожалуйста, войдите снова.")
+        return
+
+    phone_number = entry_3.get()
+    try:
+        amount = float(entry_1.get())
+    except ValueError:
+        messagebox.showerror("Ошибка", "Введите корректную сумму")
+        return
+
+    if amount <= 0:
+        messagebox.showerror("Ошибка", "Сумма должна быть положительной")
+        return
+
+    conn = db_utils.get_connection()
     cursor = conn.cursor()
-    phone_number=entry_3.get()
-    amount=entry_1.get()
-    # Connect to the database
 
+    try:
+        # Get sender info
+        cursor.execute("""
+            SELECT u.id_пользователя, k.Балланс_карты
+            FROM Пользователи u
+            JOIN Карты k ON u.id_пользователя = k.id_пользователя
+            WHERE u.Логин = ?
+        """, (sender_login,))
+        sender_data = cursor.fetchone()
 
-    # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
-    result = cursor.fetchone()
+        if not sender_data:
+            messagebox.showerror("Ошибка", "Не удалось найти данные отправителя")
+            return
 
-    if result:
-        user_id = result[0]
+        sender_id, sender_balance = sender_data
 
+        if sender_balance < amount:
+            messagebox.showerror("Ошибка", "Недостаточно средств")
+            return
 
+        # Get recipient info
+        cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
+        recipient_data = cursor.fetchone()
 
-        # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
+        if not recipient_data:
+            messagebox.showerror("Ошибка", f"Пользователь с номером телефона {phone_number} не найден")
+            return
+
+        recipient_id = recipient_data[0]
+
+        if sender_id == recipient_id:
+             messagebox.showerror("Ошибка", "Нельзя перевести деньги самому себе")
+             return
+
+        # Perform transaction
+        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты - ? WHERE id_пользователя = ?", (amount, sender_id))
+        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, recipient_id))
+
         conn.commit()
-
-
-        messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
+        messagebox.showinfo("Успешный перевод", f"Успешно переведено {amount} рублей на номер {phone_number}")
         go_to_pay()
-    else:
-        messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
 
-  
+    except Exception as e:
+        conn.rollback()
+        messagebox.showerror("Ошибка", f"Произошла ошибка при переводе: {e}")
+    finally:
+        conn.close()
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except Exception:
+    pass
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
 # Устанавливаем положение главного окна по центру экрана
 window.geometry(f"300x645+{int((screen_width-300)/2)}+{int((screen_height-645)/2)}")
 window.configure(bg = "#121212")
-
-
 
 canvas = Canvas(
     window,
@@ -235,11 +279,30 @@ canvas.create_text(
     font=("OpenSansRoman SemiBold", 14 * -1)
 )
 
+# Fetch current balance to display
+try:
+    with open('login.txt', 'r', encoding='utf-8') as f:
+        sender_login = str(f.read()).strip()
+
+    conn = db_utils.get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+            SELECT k.Балланс_карты
+            FROM Пользователи u
+            JOIN Карты k ON u.id_пользователя = k.id_пользователя
+            WHERE u.Логин = ?
+        """, (sender_login,))
+    res = cursor.fetchone()
+    conn.close()
+    current_bal = str(res[0]) if res else "0"
+except:
+    current_bal = "0"
+
 canvas.create_text(
     231.0,
     241.0,
     anchor="nw",
-    text="0 ₽",
+    text=f"{current_bal} ₽",
     fill="#428D39",
     font=("OpenSansRoman SemiBold", 14 * -1)
 )

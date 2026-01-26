@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+database.db
+test_logic.py
+my_file.txt
+login.txt
