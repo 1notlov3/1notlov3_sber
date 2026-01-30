@@ -3,8 +3,9 @@ import subprocess
 from tkinter import *
 import os
 from customtkinter import *
-import pyodbc
+import sys
 from tkinter import messagebox
+import db_utils
 
 OUTPUT_PATH = Path(os.path.dirname(__file__))
 ASSETS_PATH = OUTPUT_PATH / Path("assets/sberpay")
@@ -13,40 +14,54 @@ def relative_to_assets(path: str) -> Path:
     return ASSETS_PATH / Path(path)
 def go_to_pay():
     window.destroy()
-    subprocess.Popen(['python', 'payments.py'])
+    subprocess.Popen([sys.executable, 'payments.py'])
 
 def transfer_money():
-    conn = pyodbc.connect(r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};DBQ=E:\Sber\Бд.accdb')
-    cursor = conn.cursor()
-    phone_number=entry_3.get()
-    amount=entry_1.get()
-    # Connect to the database
+    phone_number = entry_3.get()
+    amount_str = entry_1.get()
 
+    if not phone_number or not amount_str:
+        messagebox.showerror("Ошибка", "Заполните все поля")
+        return
+
+    try:
+        amount = float(amount_str)
+        if amount <= 0:
+            raise ValueError
+    except ValueError:
+        messagebox.showerror("Ошибка", "Введите корректную сумму")
+        return
+
+    conn = db_utils.get_connection()
+    cursor = conn.cursor()
 
     # Get the user's ID based on their phone number
-    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", phone_number)
+    cursor.execute("SELECT id_пользователя FROM Пользователи WHERE Телефон = ?", (phone_number,))
     result = cursor.fetchone()
 
     if result:
         user_id = result[0]
 
-
-
         # Update the card balance
-        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", amount, user_id)
+        cursor.execute("UPDATE Карты SET Балланс_карты = Балланс_карты + ? WHERE id_пользователя = ?", (amount, user_id))
         conn.commit()
 
-
         messagebox.showinfo("Успешный перевод",(f"Успешно переведено {amount} рублей на номер {phone_number}"))
+        conn.close()
         go_to_pay()
     else:
+        conn.close()
         messagebox.showerror("Ошибка",(f"Пользователь с номером телефона {phone_number} не найден в базе"))
 
   
 
 window = Tk()
 window.title("sber")
-window.iconbitmap("sber.ico")
+try:
+    window.iconbitmap("sber.ico")
+except:
+    pass
+
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
