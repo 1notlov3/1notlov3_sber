@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.db
+login.txt
+my_file.txt
+verify_logic.py
